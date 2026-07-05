@@ -63,7 +63,7 @@ export default function ConfiguracionScreen() {
     palette,
     setColorPalette,
   } = useAccountPreferences();
-  const { accessToken, authState, signOut, updateAuthState } = useAuthSession();
+  const { accessToken, authState, signOut, updateAuthState, isProSimulated } = useAuthSession();
   const { isHydrated, visibleOrder, setOrder, reset } = useModulePreferences();
 
   const [localOrder, setLocalOrder] = useState<ModuleId[]>(visibleOrder);
@@ -694,30 +694,34 @@ export default function ConfiguracionScreen() {
         </Animated.View>
 
         <Animated.View
-          className="rounded-[28px] border border-amber-100 bg-amber-50 p-5"
+          className={`rounded-[28px] border p-5 ${isProSimulated ? 'border-teal-100 bg-teal-50' : 'border-amber-100 bg-amber-50'}`}
           entering={sectionEntering(5)}
         >
           <View className="mb-4 flex-row items-center">
-            <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-amber-100">
-              <Crown size={22} color="#d97706" />
+            <View className={`mr-3 h-12 w-12 items-center justify-center rounded-2xl ${isProSimulated ? 'bg-teal-100' : 'bg-amber-100'}`}>
+              <Crown size={22} color={isProSimulated ? '#0d9488' : '#d97706'} />
             </View>
             <View>
-              <Text className="text-lg font-semibold text-amber-900">Módulos premium bloqueados</Text>
+              <Text className={`text-lg font-semibold ${isProSimulated ? 'text-teal-900' : 'text-amber-900'}`}>
+                {isProSimulated ? 'Módulos premium activos' : 'Módulos premium bloqueados'}
+              </Text>
             </View>
           </View>
 
           {premiumModules.map((module, index) => (
             <View
               key={module.id}
-              className={`rounded-2xl border border-amber-200 bg-white p-4 ${index === 0 ? '' : 'mt-3'}`}
+              className={`rounded-2xl border bg-white p-4 ${index === 0 ? '' : 'mt-3'} ${isProSimulated ? 'border-teal-200' : 'border-amber-200'}`}
             >
               <View className="flex-row items-center justify-between">
                 <View className="mr-4 flex-1">
                   <Text className="font-semibold text-slate-800">{module.label}</Text>
                   <Text className="mt-1 text-sm leading-6 text-slate-500">{module.detail}</Text>
                 </View>
-                <View className="rounded-full bg-amber-100 px-3 py-1.5">
-                  <Text className="text-xs font-semibold text-amber-700">Pro</Text>
+                <View className={`rounded-full px-3 py-1.5 ${isProSimulated ? 'bg-teal-100' : 'bg-amber-100'}`}>
+                  <Text className={`text-xs font-semibold ${isProSimulated ? 'text-teal-700' : 'text-amber-700'}`}>
+                    {isProSimulated ? 'Activo' : 'Pro'}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -725,10 +729,12 @@ export default function ConfiguracionScreen() {
 
           <TouchableOpacity
             className="mt-5 items-center rounded-2xl py-4"
-            style={{ backgroundColor: palette.primary }}
+            style={{ backgroundColor: isProSimulated ? '#1e293b' : palette.primary }}
             onPress={() => router.push('/(drawer)/(tabs)/plan-pro')}
           >
-            <Text className="text-lg font-semibold text-white">Gestionar plan Pro</Text>
+            <Text className="text-lg font-semibold text-white">
+              {isProSimulated ? 'Gestionar / Desactivar Pro' : 'Gestionar plan Pro'}
+            </Text>
           </TouchableOpacity>
         </Animated.View>
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Crown, Check, Sparkles } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -14,11 +14,12 @@ export default function PlanProScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useAccountPreferences();
-  const { accessToken } = useAuthSession();
+  const { accessToken, isProSimulated, toggleProSimulation } = useAuthSession();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isPurchasing, setIsPurchasing] = useState(false);
 
   useEffect(() => {
     const loadPlans = async () => {
@@ -65,6 +66,41 @@ export default function PlanProScreen() {
     }
   }, [availablePrices, selectedPlan]);
 
+  const handleActivatePro = async () => {
+    setIsPurchasing(true);
+    try {
+      // Simulate API / Gateway delay
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await toggleProSimulation(true);
+      Alert.alert(
+        '¡Felicidades!',
+        'Has activado el Plan Pro (Simulado) con éxito. Ya tienes acceso a todos los módulos premium.',
+        [{ text: 'Comenzar', onPress: () => router.replace('/(drawer)/(tabs)') }]
+      );
+    } catch {
+      Alert.alert('Error', 'No se pudo activar el Plan Pro.');
+    } finally {
+      setIsPurchasing(false);
+    }
+  };
+
+  const handleDeactivatePro = async () => {
+    setIsPurchasing(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await toggleProSimulation(false);
+      Alert.alert(
+        'Plan Desactivado',
+        'Se ha desactivado la simulación del Plan Pro. Los módulos premium vuelven a estar bloqueados.',
+        [{ text: 'Aceptar', onPress: () => router.replace('/(drawer)/(tabs)') }]
+      );
+    } catch {
+      Alert.alert('Error', 'No se pudo desactivar el Plan Pro.');
+    } finally {
+      setIsPurchasing(false);
+    }
+  };
+
   return (
     <Animated.View className="flex-1 bg-white" entering={screenEntering}>
       <Animated.View className="px-4 pb-4 flex-row items-center justify-between" style={{ paddingTop: Math.max(insets.top, 16) + 16, backgroundColor: palette.primary }} entering={sectionEntering(0)}>
@@ -96,7 +132,35 @@ export default function PlanProScreen() {
             })}
           </Animated.View>
         ) : null}
-        <TouchableOpacity className="w-full py-4 rounded-xl items-center shadow-md mb-6" style={{ backgroundColor: palette.primary, shadowColor: palette.shadow }}><Text className="text-white font-semibold text-lg">Activar Plan Pro</Text></TouchableOpacity>
+
+        {isProSimulated ? (
+          <TouchableOpacity
+            className="w-full py-4 rounded-xl items-center shadow-md mb-6 bg-slate-800"
+            style={{ shadowColor: palette.shadow }}
+            onPress={handleDeactivatePro}
+            disabled={isPurchasing}
+          >
+            {isPurchasing ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text className="text-white font-semibold text-lg">Desactivar Plan Pro Simulado</Text>
+            )}
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            className="w-full py-4 rounded-xl items-center shadow-md mb-6"
+            style={{ backgroundColor: palette.primary, shadowColor: palette.shadow }}
+            onPress={handleActivatePro}
+            disabled={isPurchasing}
+          >
+            {isPurchasing ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text className="text-white font-semibold text-lg">Activar Plan Pro (Demo)</Text>
+            )}
+          </TouchableOpacity>
+        )}
+        
         <TouchableOpacity className="items-center pb-8" onPress={() => router.back()}><Text className="font-medium" style={{ color: palette.primaryText }}>Ahora no, continuar gratis</Text></TouchableOpacity>
       </Animated.ScrollView>
     </Animated.View>
