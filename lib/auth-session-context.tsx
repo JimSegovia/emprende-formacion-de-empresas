@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type AuthSessionResponse,
   type AuthStateResponse,
@@ -16,6 +17,8 @@ type AuthSessionContextValue = {
   updateAuthState: (state: AuthStateResponse) => void;
   signOut: () => Promise<void>;
   refreshAuthState: () => Promise<AuthStateResponse | null>;
+  isProSimulated: boolean;
+  toggleProSimulation: (enabled: boolean) => Promise<void>;
 };
 
 const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
@@ -26,7 +29,8 @@ const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
 export function AuthSessionProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [authState, setAuthState] = useState<AuthStateResponse | null>(null);
+  const [rawAuthState, setRawAuthState] = useState<AuthStateResponse | null>(null);
+  const [isProSimulated, setIsProSimulated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +38,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     const hydrateAuthSession = async () => {
       try {
         const storedSession = await loadAuthSession();
+        const storedSimulated = await AsyncStorage.getItem('emprendex:is_pro_simulated');
+        
+        if (storedSimulated === 'true' && !cancelled) {
+          setIsProSimulated(true);
+        }
 
         if (!storedSession) {
           return;
@@ -46,13 +55,13 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         }
 
         setAccessToken(storedSession.accessToken);
-        setAuthState(nextAuthState);
+        setRawAuthState(nextAuthState);
       } catch {
         await clearAuthSession();
 
         if (!cancelled) {
           setAccessToken(null);
-          setAuthState(null);
+          setRawAuthState(null);
         }
       } finally {
         if (!cancelled) {
@@ -68,26 +77,53 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  const authState = useMemo<AuthStateResponse | null>(() => {
+    if (!rawAuthState) return null;
+    if (!isProSimulated) return rawAuthState;
+
+    return {
+      ...rawAuthState,
+      user: {
+        ...rawAuthState.user,
+        enabledModuleIds: Array.from(
+          new Set([...rawAuthState.user.enabledModuleIds, 'calendario', 'reportes', 'alertas-pro'])
+        ),
+        activeSubscription: {
+          id: 'simulated-pro-sub',
+          planName: 'Pro Simulado',
+          period: 'Mensual',
+          price: '39.00',
+          endsAt: new Date(Date.now() + 86400000 * 365).toISOString(),
+          isActive: true,
+          isPremium: true,
+        },
+      },
+    };
+  }, [rawAuthState, isProSimulated]);
+
   const value = useMemo<AuthSessionContextValue>(() => {
     return {
       isHydrated,
       accessToken,
       authState,
+      isProSimulated,
       setAuthenticatedSession: async (session) => {
         await saveAuthSession(session);
         setAccessToken(session.accessToken);
-        setAuthState({
+        setRawAuthState({
           requiresOnboarding: session.requiresOnboarding,
           user: session.user,
         });
       },
       updateAuthState: (state) => {
-        setAuthState(state);
+        setRawAuthState(state);
       },
       signOut: async () => {
         await clearAuthSession();
+        await AsyncStorage.removeItem('emprendex:is_pro_simulated');
         setAccessToken(null);
-        setAuthState(null);
+        setRawAuthState(null);
+        setIsProSimulated(false);
       },
       refreshAuthState: async () => {
         if (!accessToken) {
@@ -96,17 +132,21 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
         try {
           const nextAuthState = await fetchCurrentUser(accessToken);
-          setAuthState(nextAuthState);
+          setRawAuthState(nextAuthState);
           return nextAuthState;
         } catch {
           await clearAuthSession();
           setAccessToken(null);
-          setAuthState(null);
+          setRawAuthState(null);
           return null;
         }
       },
+      toggleProSimulation: async (enabled) => {
+        setIsProSimulated(enabled);
+        await AsyncStorage.setItem('emprendex:is_pro_simulated', enabled ? 'true' : 'false');
+      },
     };
-  }, [accessToken, authState, isHydrated]);
+  }, [accessToken, authState, isHydrated, isProSimulated]);
 
   return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;
 }
